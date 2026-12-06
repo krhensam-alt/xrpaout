@@ -23,6 +23,14 @@ def rule_engine_decision(indicators: dict, is_holding: bool = False) -> dict:
         return {"decision": "HOLD", "reason": f"추세 유지 중 (종가 {close:,.2f} / EMA {ema:,.2f})"}
 
     if close > breakout_high and close > ema:
+        # BTC 추세 필터: 신규 진입에만 적용 (보유 중 청산 로직은 위에서 이미 반환됨)
+        if config.BTC_TREND_EMA_PERIOD > 0:
+            btc_close = indicators.get("btc_close")
+            btc_ema = indicators.get("btc_ema")
+            if not btc_close or not btc_ema or btc_close <= 0 or btc_ema <= 0:
+                return {"decision": "HOLD", "reason": "BTC 추세 필터: BTC 데이터 수집 실패로 진입 보류"}
+            if btc_close <= btc_ema:
+                return {"decision": "HOLD", "reason": f"BTC 추세 필터: BTC 종가 {btc_close:,.0f} <= EMA{config.BTC_TREND_EMA_PERIOD} {btc_ema:,.0f} 진입 금지"}
         return {"decision": "BUY", "reason": f"{config.BREAKOUT_PERIOD}봉 고가({breakout_high:,.2f}) 돌파 + EMA{config.TREND_EMA_PERIOD} 위 상승 추세"}
     if close <= ema:
         return {"decision": "HOLD", "reason": f"하락 추세 구간 (종가 {close:,.2f} < EMA {ema:,.2f}) 진입 금지"}

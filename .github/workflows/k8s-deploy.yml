@@ -37,12 +37,21 @@ jobs:
           kubectl apply -f $MANIFEST_PATH
           kubectl rollout restart deployment xrpaout-deployment
           
-          # Optional: Re-establish port forwarding if using screen
-          # (Note: Using LoadBalancer or NodePort is recommended over port-forwarding for production)
+          # Wait for rollout before re-establishing port forwarding
+          kubectl rollout status deployment xrpaout-deployment --timeout=180s
+
+          # Clean up dead screen sessions and old port-forwards
+          screen -wipe || true
           screen -X -S portforward-api quit || true
           screen -X -S portforward-web quit || true
-          screen -dmS portforward-api kubectl port-forward --address 0.0.0.0 svc/xrpaout-service 13151:13151
-          screen -dmS portforward-web kubectl port-forward --address 0.0.0.0 svc/xrpaout-service 13152:13152
+
+          # RUNNER_TRACKING_ID="" keeps the runner from killing these processes when the job ends
+          RUNNER_TRACKING_ID="" screen -dmS portforward-api kubectl port-forward --address 0.0.0.0 svc/xrpaout-service 13151:13151
+          RUNNER_TRACKING_ID="" screen -dmS portforward-web kubectl port-forward --address 0.0.0.0 svc/xrpaout-service 13152:13152
+
+          # Verify the API answers through the forward (fails the job otherwise)
+          sleep 5
+          curl -sf http://127.0.0.1:13151/api/status
         shell: bash
 
 

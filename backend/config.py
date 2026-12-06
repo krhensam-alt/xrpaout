@@ -22,6 +22,7 @@ class Config:
     STRATEGY_INTERVAL = os.getenv("STRATEGY_INTERVAL", "minute60")
     BREAKOUT_PERIOD = int(os.getenv("BREAKOUT_PERIOD", "55"))        # 직전 N봉 고가 돌파 시 진입
     TREND_EMA_PERIOD = int(os.getenv("TREND_EMA_PERIOD", "200"))     # 종가가 EMA 위일 때만 진입, 아래로 마감하면 청산
+    BTC_TREND_EMA_PERIOD = int(os.getenv("BTC_TREND_EMA_PERIOD", "200"))  # 신규 진입 시 KRW-BTC 종가가 이 EMA 위여야 함 (0이면 필터 끔)
     ATR_STOP_MULT = float(os.getenv("ATR_STOP_MULT", "3.0"))         # 초기 손절: 진입가 - N*ATR
     ATR_TRAIL_MULT = float(os.getenv("ATR_TRAIL_MULT", "4.0"))       # 트레일링: 보유 중 최고가 - N*ATR
     ATR_BREAKEVEN_TRIGGER = float(os.getenv("ATR_BREAKEVEN_TRIGGER", "2.0"))  # 최고가가 진입가 + N*ATR 도달 시 본절 잠금 작동

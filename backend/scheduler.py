@@ -4,7 +4,7 @@ import traceback
 from datetime import datetime, timedelta, timezone
 from config import config
 from exchange import exchange_client, CURRENCY_UNIT, PRICE_UNIT, MIN_ORDER_VALUE
-from indicators import get_all_indicators
+from indicators import get_all_indicators, calculate_ema
 from ai_engine import rule_engine_decision, query_ai_veto
 from database import save_ai_report, save_trade_log, get_ai_experiences, update_ai_report_outcome, get_db_connection
 from telegram_notifier import send_telegram_message
@@ -50,6 +50,24 @@ def drop_unclosed_candle(df):
     if last_open + timedelta(minutes=_interval_minutes(config.STRATEGY_INTERVAL)) > now:
         return df.iloc[:-1]
     return df
+
+def fetch_btc_trend():
+    """KRW-BTC 마감 봉 종가와 EMA(BTC_TREND_EMA_PERIOD). 실패 시 빈 dict (진입 보류 처리됨)"""
+    if config.BTC_TREND_EMA_PERIOD <= 0:
+        return {}
+    try:
+        import pyupbit
+        df = pyupbit.get_ohlcv("KRW-BTC", interval=config.STRATEGY_INTERVAL, count=1000)
+        if df is None or len(df) < config.BTC_TREND_EMA_PERIOD + 2:
+            return {}
+        df = drop_unclosed_candle(df)
+        return {
+            "btc_close": float(df["close"].iloc[-1]),
+            "btc_ema": calculate_ema(df, config.BTC_TREND_EMA_PERIOD),
+        }
+    except Exception as e:
+        print(f"BTC 추세 필터 데이터 수집 실패: {e}")
+        return {}
 
 # 브로드캐스팅용 콜백 함수 목록 관리
 broadcast_callbacks = []
@@ -123,6 +141,7 @@ async def execute_trading_cycle(is_forced: bool = False):
         print("지표 계산 중...")
         indicators = get_all_indicators(df, config.BREAKOUT_PERIOD, config.TREND_EMA_PERIOD)
         indicators["current_price"] = exchange_client.get_current_price()
+        indicators.update(fetch_btc_trend())
 
         # 3. 잔고 및 평단가 조회
         print("잔고 조회 중...")
