@@ -27,6 +27,18 @@ class UpbitClient:
         self.mock_avg_buy_price = 730.0
         self.last_price = 730.0
 
+    def _validate_balances_response(self, resp):
+        """업비트 get_balances() 응답을 검증하고 오류 시 RuntimeError 를 던진다."""
+        if isinstance(resp, dict):
+            if "error" in resp:
+                err = resp["error"]
+                name = err.get("name", "unknown") if isinstance(err, dict) else str(err)
+                message = err.get("message", "no message") if isinstance(err, dict) else str(err)
+                raise RuntimeError(f"업비트 API 오류 {name}: {message}")
+        if not isinstance(resp, list):
+            raise RuntimeError(f"업비트 잔고 응답 형식 이상: {type(resp)}")
+        return resp
+
     def get_ohlcv(self, interval=None, count=100) -> pd.DataFrame:
         """캔들 데이터 조회 (마지막 행은 진행 중인 봉)"""
         interval = interval or config.STRATEGY_INTERVAL
@@ -119,7 +131,8 @@ class UpbitClient:
 
         if not self.is_mock:
             try:
-                balances_list = self.upbit.get_balances()
+                balances_raw = self.upbit.get_balances()
+                balances_list = self._validate_balances_response(balances_raw)
                 krw = 0.0
                 xrp = 0.0
                 avg_buy_price = 0.0
@@ -177,7 +190,8 @@ class UpbitClient:
             # 매수 시에는 locked가 아닌 free 잔고만 사용
             if not self.is_mock:
                 try:
-                    balances_list = self.upbit.get_balances()
+                    balances_raw = self.upbit.get_balances()
+                    balances_list = self._validate_balances_response(balances_raw)
                     free_krw = 0.0
                     for b in balances_list:
                         if b["currency"] == "KRW":
@@ -222,7 +236,8 @@ class UpbitClient:
                 try:
                     import time
                     time.sleep(0.3)  # 주문 취소 반영 대기
-                    balances_list = self.upbit.get_balances()
+                    balances_raw = self.upbit.get_balances()
+                    balances_list = self._validate_balances_response(balances_raw)
                     free_xrp = 0.0
                     for b in balances_list:
                         if b["currency"] == "XRP":
